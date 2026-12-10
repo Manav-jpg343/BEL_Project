@@ -5,33 +5,45 @@
 #include <sys/socket.h>
 
 int main() {
-    int server, client;
-    struct sockaddr_in addr;
+    int server, client, n;
     char buffer[1024];
-    int n;
+    struct sockaddr_in addr;
 
     server = socket(AF_INET, SOCK_STREAM, 0);
+
+    int opt = 1;
+    setsockopt(server, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
 
     addr.sin_family = AF_INET;
     addr.sin_port = htons(8080);
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
-    bind(server, (struct sockaddr *)&addr, sizeof(addr));
-    listen(server, 1);
+    if (bind(server, (struct sockaddr *)&addr, sizeof(addr)) < 0 ||
+        listen(server, 1) < 0) {
+        perror("Server error");
+        close(server);
+        return 1;
+    }
 
     printf("Receiver waiting...\n");
 
     client = accept(server, NULL, NULL);
-    printf("Sender connected!\n\n");
+    if (client < 0) {
+        perror("Accept failed");
+        close(server);
+        return 1;
+    }
+
+    printf("Sender connected!\n");
 
     while ((n = recv(client, buffer, sizeof(buffer), 0)) > 0) {
         fwrite(buffer, 1, n, stdout);
+        fflush(stdout);
     }
 
     printf("\nData received successfully!\n");
 
     close(client);
     close(server);
-
     return 0;
 }
